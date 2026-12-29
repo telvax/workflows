@@ -1,0 +1,43 @@
+name: Telvax org token
+description: >-
+  Issues a short-lived GitHub App installation token when TELVAX_APP_ID and
+  TELVAX_APP_PRIVATE_KEY are configured. Otherwise falls back to a PAT or the
+  repository token, so workflows keep working during the migration.
+inputs:
+  app-id:
+    description: GitHub App ID (secret TELVAX_APP_ID)
+    required: false
+    default: ""
+  private-key:
+    description: GitHub App private key (secret TELVAX_APP_PRIVATE_KEY)
+    required: false
+    default: ""
+  fallback-token:
+    description: Token used when the App credentials are not configured
+    required: false
+    default: ""
+  repositories:
+    description: Comma-separated list of repositories the App token may access
+    required: false
+    default: ""
+outputs:
+  token:
+    description: Token for cross-repository work
+    value: ${{ steps.app.outputs.token || steps.fallback.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - id: app
+      if: inputs.app-id != '' && inputs.private-key != ''
+      uses: actions/create-github-app-token@v2
+      with:
+        app-id: ${{ inputs.app-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: telvax
+        repositories: ${{ inputs.repositories }}
+    - id: fallback
+      if: steps.app.outputs.token == ''
+      shell: bash
+      env:
+        FALLBACK: ${{ inputs.fallback-token }}
+      run: echo "token=$FALLBACK" >> "$GITHUB_OUTPUT"
