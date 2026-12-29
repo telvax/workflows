@@ -41,7 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # On a pull_request, github.sha is the merge commit in the calling repository; on a push
           # it is the pushed commit. Either way the exact change under review is built.
-          TELVAX_DOCS_REFS: ${{ format('{{"{0}":"{1}"}}', github.repository, github.sha) }}
+          TELVAX_DOCS_REFS: '{ "${{ github.repository }}": "${{ github.sha }}" }'
         run: npm run build
       - name: Verify pages and internal links
         run: npm test
