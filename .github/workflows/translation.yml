@@ -1,9 +1,9 @@
 # The check of a translation repository of Telvax (docs-pt-br, docs-es, docs-zh-cn).
 #
-# It builds the documentation site of telvax/telvax the way the site workflow does, with the pull request (or
-# the push) in place of the main branch of the repository that calls it, and the other two languages as they are
-# on their main. A page that the site cannot convert, a missing `# Title` line, a broken link: all of it fails
-# here, before the daily build of the `dev` site would pick it up.
+# Builds the unified static site of telvax/telvax-site with the commit of the calling repository
+# in place of its `main` branch, and checks the generated pages and their internal links. A page
+# that the site cannot convert, a missing `# Title` line or a broken link fails here, before the
+# translation is merged.
 #
 # Use it from a translation repository:
 #
@@ -21,48 +21,27 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    env:
-      ASTRO_TELEMETRY_DISABLED: 1
     defaults:
       run:
-        working-directory: telvax/site
+        working-directory: site
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: telvax/telvax
-          path: telvax
-          fetch-depth: 0 # the date of each page's last change comes from git
-          persist-credentials: false
-      # The repository that calls this workflow is checked out at the commit of the event; the other two
-      # languages at their default branch (an empty ref).
-      - uses: actions/checkout@v7
-        with:
-          repository: telvax/docs-pt-br
-          ref: ${{ github.repository == 'telvax/docs-pt-br' && github.sha || '' }}
-          path: telvax/site/.translations/docs-pt-br
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: telvax/docs-es
-          ref: ${{ github.repository == 'telvax/docs-es' && github.sha || '' }}
-          path: telvax/site/.translations/docs-es
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: telvax/docs-zh-cn
-          ref: ${{ github.repository == 'telvax/docs-zh-cn' && github.sha || '' }}
-          path: telvax/site/.translations/docs-zh-cn
-          fetch-depth: 0
+          repository: telvax/telvax-site
+          path: site
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: telvax/site/package-lock.json
+          cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - name: Build the site with the translations
+      - name: Build the unified site with the translation under review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # On a pull_request, github.sha is the merge commit in the calling repository; on a push
+          # it is the pushed commit. Either way the exact change under review is built.
+          TELVAX_DOCS_REFS: ${{ format('{{"{0}":"{1}"}}', github.repository, github.sha) }}
         run: npm run build
-      - name: Check the links
-        run: node scripts/check-links.mjs
+      - name: Verify pages and internal links
+        run: npm test
